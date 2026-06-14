@@ -13,7 +13,6 @@ from mkdocs_git_authors_plugin import util
 from mkdocs_git_authors_plugin.ci import raise_ci_warnings
 from mkdocs_git_authors_plugin.config import GitAuthorsPluginConfig
 from mkdocs_git_authors_plugin.exclude import exclude
-from mkdocs_git_authors_plugin.git.command import GitCommandError
 from mkdocs_git_authors_plugin.git.repo import Repo
 from mkdocs_git_authors_plugin.util import working_directory
 
@@ -62,20 +61,29 @@ class GitAuthorsPlugin(BasePlugin[GitAuthorsPluginConfig]):
         # Find the git repository in the current working directory
         try:
             self._repo = Repo()
-        except GitCommandError:
+        except Exception as exc:
             self._repo = None
-        
+            logger.debug(
+                "[git-authors-plugin] Repo init failed in current directory with %s: %s. "
+                "Will retry inside docs_dir.",
+                type(exc).__name__,
+                exc,
+            )
+
         # Try finding the git repository inside the documentation directory
         if self._repo is None:
             try:
                 with working_directory(config.get("docs_dir", ".")):
                     self._repo = Repo()
-            except GitCommandError:
+            except Exception as exc:
                 if self.config.fallback_to_empty:
                     self._fallback = True
                     logger.warning(
-                        "[git-authors-plugin] Unable to find a git directory and/or git is not installed."
-                        " Option 'fallback_to_empty' set to 'true': Falling back to empty authors list"
+                        "[git-authors-plugin] Repo init failed with %s: %s. "
+                        "Unable to find a git directory and/or git is not installed. "
+                        "Option 'fallback_to_empty' set to 'true': Falling back to empty authors list",
+                        type(exc).__name__,
+                        exc,
                     )
                 else:
                     raise
