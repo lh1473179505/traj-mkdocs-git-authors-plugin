@@ -26,6 +26,7 @@ class GitAuthorsPlugin(BasePlugin[GitAuthorsPluginConfig]):
         self._repo = None
         self._fallback = False
         self.is_serve = False
+        self._site_authors_summary_cache = None
 
     def on_startup(
         self, command: Literal["build", "gh-deploy", "serve"], dirty: bool, **kwargs
@@ -54,6 +55,8 @@ class GitAuthorsPlugin(BasePlugin[GitAuthorsPluginConfig]):
 
         if not self._is_enabled():
             return config
+
+        self._site_authors_summary_cache = None
 
         assert self.config.authorship_threshold_percent >= 0
         assert self.config.authorship_threshold_percent <= 100
@@ -256,7 +259,12 @@ class GitAuthorsPlugin(BasePlugin[GitAuthorsPluginConfig]):
         authors = page_obj.get_authors()
 
         page_authors = util.page_authors_summary(page_obj, self.config)
-        site_authors = util.site_authors_summary(self.repo().get_authors(), self.config)
+
+        if self._site_authors_summary_cache is None:
+            self._site_authors_summary_cache = util.site_authors_summary(
+                self.repo().get_authors(), self.config
+            )
+        site_authors = self._site_authors_summary_cache
 
         # NOTE: last_datetime is currently given as a
         # string in the format
