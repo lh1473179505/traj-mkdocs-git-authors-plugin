@@ -62,20 +62,27 @@ class GitAuthorsPlugin(BasePlugin[GitAuthorsPluginConfig]):
         # Find the git repository in the current working directory
         try:
             self._repo = Repo()
-        except GitCommandError:
+        except Exception as exc:
+            logger.debug(
+                "[git-authors-plugin] Repo init failed in cwd (%s: %s); retrying in docs_dir",
+                type(exc).__name__,
+                exc,
+            )
             self._repo = None
-        
+
         # Try finding the git repository inside the documentation directory
         if self._repo is None:
             try:
                 with working_directory(config.get("docs_dir", ".")):
                     self._repo = Repo()
-            except GitCommandError:
+            except Exception as exc:
                 if self.config.fallback_to_empty:
                     self._fallback = True
                     logger.warning(
-                        "[git-authors-plugin] Unable to find a git directory and/or git is not installed."
-                        " Option 'fallback_to_empty' set to 'true': Falling back to empty authors list"
+                        "[git-authors-plugin] Repo init failed (%s: %s)."
+                        " Option 'fallback_to_empty' set to 'true': Falling back to empty authors list",
+                        type(exc).__name__,
+                        exc,
                     )
                 else:
                     raise
