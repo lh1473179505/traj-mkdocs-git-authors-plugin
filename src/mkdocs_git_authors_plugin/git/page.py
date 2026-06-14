@@ -156,9 +156,17 @@ class Page(AbstractRepoObject):
 
         lines = cmd.stdout()
 
-        # in case of empty, non-committed files, raise error
-        if len(lines) == 0:
-            raise GitCommandError
+        # Handle empty stdout (e.g. empty repo, shallow clone anomaly,
+        # or file with no blameable commits).
+        # Do NOT raise GitCommandError — the git command succeeded,
+        # it just produced no parseable output.
+        if not lines:
+            logger.debug(
+                "[git-authors-plugin] git blame returned no output for %s; "
+                "no authors found",
+                self._path,
+            )
+            return
 
         ignore_authors = self.repo().config("ignore_authors")
         commit_data = {}

@@ -78,8 +78,18 @@ class GitCommand(object):
             msg.append(p.stderr.decode("utf-8"))
             raise GitCommandError("\n".join(msg))
 
-        self._stdout = p.stdout.decode("utf-8").strip("'\n").split("\n")
-        self._stderr = p.stderr.decode("utf-8").strip("'\n").split("\n")
+        raw_stdout = p.stdout.decode("utf-8")
+        raw_stderr = p.stderr.decode("utf-8")
+
+        if raw_stdout.strip():
+            self._stdout = raw_stdout.strip("'\n").split("\n")
+        else:
+            self._stdout = []
+
+        if raw_stderr.strip():
+            self._stderr = raw_stderr.strip("'\n").split("\n")
+        else:
+            self._stderr = []
 
         self._completed = True
         return int(str(p.returncode))

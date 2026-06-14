@@ -1,3 +1,4 @@
+import logging
 import re
 from pathlib import Path
 from typing import Any, Union, List
@@ -5,6 +6,8 @@ from typing import Any, Union, List
 from mkdocs_git_authors_plugin.git.command import GitCommand
 
 from mkdocs_git_authors_plugin.git.command import GitCommandError
+
+logger = logging.getLogger("mkdocs.plugins.git-authors")
 
 
 class Repo(object):
@@ -64,10 +67,24 @@ class Repo(object):
         Returns:
             List of Author objects
         """
+        # Filter out any authors with empty names that may have slipped
+        # through from unparseable git output (defensive guard).
+        authors = [
+            author
+            for author in self._authors.values()
+            if author.name() and author.name().strip()
+        ]
+
+        if not authors:
+            logger.debug(
+                "[git-authors-plugin] No authors found from git output"
+            )
+            return []
+
         reverse = self.config("show_line_count") or self.config("show_contribution")
 
         return sorted(
-            [author for author in self._authors.values()],
+            authors,
             key=self._sort_key,
             reverse=reverse,
         )
@@ -167,9 +184,16 @@ class Repo(object):
 
         lines = cmd.stdout()
 
-        # in case of empty, non-committed files, raise error
-        if len(lines) == 0:
-            raise GitCommandError
+        # Handle empty stdout (e.g. shallow clone anomalies, missing commit data).
+        # Do NOT raise GitCommandError here — the git command succeeded,
+        # it just produced no parseable output.
+        if not lines:
+            logger.debug(
+                "[git-authors-plugin] git log returned no output for commit %s; "
+                "no co-authors found",
+                sha,
+            )
+            return []
         co_authors = []
 
         for line in lines:
