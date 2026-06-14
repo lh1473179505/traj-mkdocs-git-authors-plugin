@@ -20,12 +20,18 @@ import logging
 import os
 import shutil
 from typing import Any
+from unittest.mock import MagicMock
+
+import pytest
 
 # GitPython
 import git as gitpython
+from mkdocs.config.defaults import MkDocsConfig
 
 from mkdocs_git_authors_plugin import util
+from mkdocs_git_authors_plugin.config import GitAuthorsPluginConfig
 from mkdocs_git_authors_plugin.git import repo
+from mkdocs_git_authors_plugin.plugin import GitAuthorsPlugin
 
 DEFAULT_CONFIG = {
     "show_contribution": False,
@@ -729,3 +735,52 @@ def test_summarize_authors():
 
 
 # TODO: test authors threshold with commits
+
+
+@pytest.mark.parametrize(
+    "abs_src_path_value",
+    ["", None],
+    ids=["empty_string", "none"],
+)
+def test_on_files_skips_file_with_empty_abs_src_path(abs_src_path_value):
+    """
+    A file with src_path and src_dir but no abs_src_path (empty string or
+    None) should be silently skipped with a debug log message.
+
+    This can happen with in-memory files in MkDocs 1.6+ that carry a src_dir
+    but have no stable absolute path on disk.
+
+    The plugin must NOT:
+    - call repo().page() for such a file
+    - emit a warning log
+    - raise an exception
+    """
+
+    class FakeFile:
+        """Minimal File-like object simulating MkDocs 1.6+ in-memory files."""
+
+        def __init__(self, abs_src_path):
+            self.src_path = "virtual/in_memory.md"
+            self.src_dir = "/virtual/docs"
+            self.abs_src_path = abs_src_path
+
+    # Set up the plugin with default config (enabled, not fallback)
+    plugin = GitAuthorsPlugin()
+    plugin.config = GitAuthorsPluginConfig()
+    plugin.config.load_dict(DEFAULT_CONFIG)
+    errors, warnings = plugin.config.validate()
+    assert not errors, f"Config validation errors: {errors}"
+    plugin._repo = MagicMock()
+    plugin._fallback = False
+
+    fake_file = FakeFile(abs_src_path_value)
+
+    # Call on_files: must not raise and must not call repo.page()
+    mkdocs_config = MkDocsConfig()
+    mkdocs_config.load_dict({"site_name": "Test"})
+    plugin.on_files(
+        [fake_file],
+        config=mkdocs_config,
+    )
+
+    plugin._repo.page.assert_not_called()

@@ -146,8 +146,12 @@ class GitAuthorsPlugin(BasePlugin[GitAuthorsPluginConfig]):
                 if path.endswith(".md"):
                     _ = self.repo().page(path)
             else:
-                logger.warning(
-                    "[git-authors-plugin] Unexpected behaviour. Unable to find path for {file.src_path}."
+                # abs_src_path is empty/None/missing: happens for in-memory
+                # files in MkDocs 1.6+ that still carry a src_dir but have
+                # no stable absolute path on disk.
+                logger.debug(
+                    f"[git-authors-plugin] File {file.src_path} has no abs_src_path "
+                    "(empty or missing). In-memory files won't have a git history."
                 )
 
     def on_page_content(
