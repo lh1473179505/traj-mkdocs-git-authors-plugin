@@ -156,9 +156,14 @@ class Page(AbstractRepoObject):
 
         lines = cmd.stdout()
 
-        # in case of empty, non-committed files, raise error
-        if len(lines) == 0:
-            raise GitCommandError
+        # Handle empty or whitespace-only git output
+        # (e.g., empty repo, shallow clone, no commits to analyze)
+        if not lines or all(not line.strip() for line in lines):
+            logger.debug(
+                "[git-authors-plugin] No authors found in git output for %s",
+                self._path,
+            )
+            return
 
         ignore_authors = self.repo().config("ignore_authors")
         commit_data = {}

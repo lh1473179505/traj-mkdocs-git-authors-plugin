@@ -1,10 +1,11 @@
+import logging
 import re
 from pathlib import Path
 from typing import Any, Union, List
 
-from mkdocs_git_authors_plugin.git.command import GitCommand
+from mkdocs_git_authors_plugin.git.command import GitCommand, GitCommandError
 
-from mkdocs_git_authors_plugin.git.command import GitCommandError
+logger = logging.getLogger("mkdocs.plugins")
 
 
 class Repo(object):
@@ -167,9 +168,14 @@ class Repo(object):
 
         lines = cmd.stdout()
 
-        # in case of empty, non-committed files, raise error
-        if len(lines) == 0:
-            raise GitCommandError
+        # Handle empty or whitespace-only git output
+        # (e.g., empty repo, shallow clone, no commits to analyze)
+        if not lines or all(not line.strip() for line in lines):
+            logger.debug(
+                "[git-authors-plugin] No authors found in git output for commit %s",
+                sha,
+            )
+            return []
         co_authors = []
 
         for line in lines:
