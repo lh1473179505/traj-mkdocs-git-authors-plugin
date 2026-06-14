@@ -184,16 +184,12 @@ class GitAuthorsPlugin(BasePlugin[GitAuthorsPluginConfig]):
             return html
 
         # Replace {{ git_site_authors }}
-        list_pattern = re.compile(
-            r"\{\{\s*git_site_authors\s*\}\}", flags=re.IGNORECASE
+        site_authors = (
+            ""
+            if self._fallback
+            else util.site_authors_summary(self.repo().get_authors(), self.config)
         )
-        if list_pattern.search(html):
-            html = list_pattern.sub(
-                ""
-                if self._fallback
-                else util.site_authors_summary(self.repo().get_authors(), self.config),
-                html,
-            )
+        html = self._replace_jinja_authors(html, "git_site_authors", site_authors)
 
         # Replace {{ git_page_authors }}
         if self._fallback:
@@ -202,11 +198,7 @@ class GitAuthorsPlugin(BasePlugin[GitAuthorsPluginConfig]):
             page_obj = self.repo().page(page.file.abs_src_path)
             page_authors = util.page_authors_summary(page_obj, self.config)
 
-        list_pattern = re.compile(
-            r"\{\{\s*git_page_authors\s*\}\}", flags=re.IGNORECASE
-        )
-        if list_pattern.search(html):
-            html = list_pattern.sub(page_authors, html)
+        html = self._replace_jinja_authors(html, "git_page_authors", page_authors)
 
         return html
 
@@ -280,6 +272,28 @@ class GitAuthorsPlugin(BasePlugin[GitAuthorsPluginConfig]):
         Reference to the Repo object of the current project.
         """
         return self._repo
+
+    def _replace_jinja_authors(self, html: str, name: str, replacement: str) -> str:
+        """
+        Replace a Jinja-style placeholder `{{ <name> }}` in the given HTML.
+
+        The match is case-insensitive and tolerates arbitrary whitespace between
+        the braces and the placeholder name.
+
+        Args:
+            html: the HTML content to process
+            name: the placeholder name (e.g. "git_site_authors")
+            replacement: the string to substitute in place of the placeholder
+
+        Returns:
+            The HTML with the placeholder replaced, or unchanged if no match.
+        """
+        pattern = re.compile(
+            r"\{\{\s*" + re.escape(name) + r"\s*\}\}", flags=re.IGNORECASE
+        )
+        if pattern.search(html):
+            html = pattern.sub(replacement, html)
+        return html
 
     def _is_enabled(self) -> bool:
         """
