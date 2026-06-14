@@ -20,6 +20,8 @@ import os
 import re
 import shutil
 import sys
+from unittest.mock import MagicMock
+
 from packaging.version import Version
 
 import git as gitpython
@@ -398,3 +400,39 @@ def test_custom_docs_dir(tmp_path):
 
     contents = index_file.read_text()
     assert re.search("<span class='git-page-authors", contents)
+
+
+def test_on_files_skips_empty_abs_src_path():
+    """
+    A file with src_dir set but abs_src_path empty (e.g. a partially
+    in-memory file in MkDocs 1.6+) should be silently skipped without
+    calling repo().page() or raising an exception.
+    """
+    from mkdocs_git_authors_plugin.plugin import GitAuthorsPlugin
+
+    plugin = GitAuthorsPlugin()
+    plugin.config = MagicMock()
+    plugin.config.enabled = True
+    plugin.config.enabled_on_serve = True
+    plugin.config.exclude = []
+    plugin._fallback = False
+    plugin.is_serve = False
+
+    mock_repo = MagicMock()
+    plugin._repo = mock_repo
+
+    # Minimal file: has src_path and src_dir, but abs_src_path is empty
+    fake_file = MagicMock()
+    fake_file.src_path = "virtual.md"
+    fake_file.src_dir = "/some/dir"
+    fake_file.abs_src_path = ""
+    fake_file.generated_by = None
+
+    fake_files = MagicMock()
+    fake_files.__iter__ = MagicMock(return_value=iter([fake_file]))
+
+    fake_config = MagicMock()
+
+    # Must not raise, must not call repo().page()
+    plugin.on_files(fake_files, config=fake_config)
+    mock_repo.page.assert_not_called()

@@ -142,13 +142,14 @@ class GitAuthorsPlugin(BasePlugin[GitAuthorsPluginConfig]):
                     f"[git-authors-plugin] Unable to find path for file {file.src_path}. "
                     "Generated, in-memory files won't have a git history."
                 )
+            elif not getattr(file, 'abs_src_path', None):
+                logger.debug(
+                    f"[git-authors-plugin] Skipping file '{file.src_path}': "
+                    "abs_src_path is not available."
+                )
             elif path := file.abs_src_path:
                 if path.endswith(".md"):
                     _ = self.repo().page(path)
-            else:
-                logger.warning(
-                    "[git-authors-plugin] Unexpected behaviour. Unable to find path for {file.src_path}."
-                )
 
     def on_page_content(
         self, html: str, *, page: Page, config: MkDocsConfig, files: Files, **kwargs
