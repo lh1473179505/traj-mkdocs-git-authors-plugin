@@ -184,16 +184,12 @@ class GitAuthorsPlugin(BasePlugin[GitAuthorsPluginConfig]):
             return html
 
         # Replace {{ git_site_authors }}
-        list_pattern = re.compile(
-            r"\{\{\s*git_site_authors\s*\}\}", flags=re.IGNORECASE
+        site_authors = (
+            ""
+            if self._fallback
+            else util.site_authors_summary(self.repo().get_authors(), self.config)
         )
-        if list_pattern.search(html):
-            html = list_pattern.sub(
-                ""
-                if self._fallback
-                else util.site_authors_summary(self.repo().get_authors(), self.config),
-                html,
-            )
+        html = self._replace_jinja_authors(html, "git_site_authors", site_authors)
 
         # Replace {{ git_page_authors }}
         if self._fallback:
@@ -202,11 +198,7 @@ class GitAuthorsPlugin(BasePlugin[GitAuthorsPluginConfig]):
             page_obj = self.repo().page(page.file.abs_src_path)
             page_authors = util.page_authors_summary(page_obj, self.config)
 
-        list_pattern = re.compile(
-            r"\{\{\s*git_page_authors\s*\}\}", flags=re.IGNORECASE
-        )
-        if list_pattern.search(html):
-            html = list_pattern.sub(page_authors, html)
+        html = self._replace_jinja_authors(html, "git_page_authors", page_authors)
 
         return html
 
@@ -274,6 +266,20 @@ class GitAuthorsPlugin(BasePlugin[GitAuthorsPluginConfig]):
         context["git_site_authors"] = site_authors
 
         return context
+
+    def _replace_jinja_authors(self, html: str, name: str, replacement: str) -> str:
+        """
+        Replace a {{ name }} jinja placeholder in the HTML string.
+
+        Matching is case-insensitive and tolerates arbitrary whitespace
+        inside the braces.
+        """
+        pattern = re.compile(
+            r"\{\{\s*" + re.escape(name) + r"\s*\}\}", flags=re.IGNORECASE
+        )
+        if pattern.search(html):
+            html = pattern.sub(replacement, html)
+        return html
 
     def repo(self) -> Union[Repo, None]:
         """
